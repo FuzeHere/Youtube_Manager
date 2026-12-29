@@ -1,0 +1,17 @@
+# Ganti domain-anda.com dengan domain VPS Anda.
+# Caddy akan mengurus sertifikat HTTPS (Let's Encrypt) secara otomatis.
+
+domain-anda.com {
+    encode gzip zstd
+
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+
+    header {
+        X-Content-Type-Options nosniff
+        X-Frame-Options DENY
+        Referrer-Policy strict-origin-when-cross-origin
+    }
+}

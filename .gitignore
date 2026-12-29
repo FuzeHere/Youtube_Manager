@@ -1,0 +1,31 @@
+# Dependensi & build
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.vite/
+
+# Environment & rahasia (JANGAN PERNAH COMMIT)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+client_secret*.json
+
+# Database SQLite & data lokal
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Log & OS
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
