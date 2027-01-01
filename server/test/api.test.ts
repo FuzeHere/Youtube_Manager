@@ -24,6 +24,7 @@ const testConfig: AppConfig = {
   ai: {
     baseUrl: "http://127.0.0.1:20128/v1",
     apiKey: "dummy-9router-test-key",
+    timeoutMs: 20000,
     models: {
       default: "combo-default",
       skill: "model-skill",

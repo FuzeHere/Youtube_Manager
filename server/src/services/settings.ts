@@ -55,7 +55,7 @@ export async function getYoutubeSettings(
     hasClientSecret,
     redirectUri,
     oauthConfigured: Boolean(clientId) && hasClientSecret,
-    oauthPhaseReady: false,
+    oauthPhaseReady: true,
   };
 }
 

@@ -2,28 +2,25 @@
 
 Semua tabel punya `id` (integer PK), `created_at`, `updated_at`.
 
-## Fase 0-1
-- **users**: email, password_hash. (satu baris)
-- **sessions**: user_id, token_hash, expires_at.
-- **creators**: name, niche, notes, status.
-- **youtube_connections**: creator_id, channel_id, channel_title, access_token_enc, refresh_token_enc, expires_at, scopes. (token terenkripsi)
-- **settings**: key, value. (mis. youtube_client_id; secret dienkripsi)
-- **audit_logs**: actor, action, entity, entity_id, detail_json.
-- **channel_stats_daily**: creator_id, date, views, subs, watch_minutes, est_revenue.
-- **videos**: creator_id, youtube_video_id, title, published_at, stats_json, synced_at.
+## Fase 0 (Aktif)
+- **users**: `email`, `password_hash` (satu baris akun pemilik channel).
+- **sessions**: `user_id`, `token_hash`, `expires_at`.
+- **settings**: `key`, `value` (mis. `youtube_client_id`; secret dienkripsi AES-256-GCM).
+- **audit_logs**: `actor`, `action`, `entity`, `entity_id`, `detail_json`.
+- **creators** *(legacy Fase 0)*: masih dipertahankan sementara agar test Fase 0 tetap hijau; akan digantikan penuh oleh `youtube_channel` di Fase 2.
 
-## Fase 2
-- **content_items**: creator_id, title, stage (ide/script/shooting/editing/review/upload), due_date, assignee, priority_score, notes.
-- **tasks**: content_item_id, title, assignee, due_date, done.
-- **comments**: entity_type, entity_id, body.
+## Fase 2 — Koneksi 1 Channel & Data Real YouTube
+- **youtube_channel**: `channel_id`, `channel_title`, `channel_handle`, `thumbnail_url`, `access_token_enc`, `refresh_token_enc`, `expires_at`, `scopes`, `last_synced_at` (maks. 1 baris channel pribadi; token terenkripsi).
+- **channel_stats_daily**: `date`, `views`, `subscribers`, `watch_minutes`, `avg_view_duration_sec`, `likes`, `comments`.
+- **videos**: `youtube_video_id` (unique), `title`, `description`, `thumbnail_url`, `published_at`, `duration_sec`, `views`, `likes`, `comments_count`, `watch_minutes`, `avg_view_duration_sec`, `avg_view_percentage`, `impressions`, `ctr`, `metrics_json`, `synced_at`.
 
-## Fase 3
-- **brands**, **deals** (brand_id, creator_id, rate, deliverables, air_date, status), **documents**, **invoices**, **incomes** (source, amount, date, creator_id).
+## Fase 3 — Skrip & Evaluasi Efektivitas AI
+- **video_scripts**: `video_id` (nullable FK ke `videos.id` — kosong jika draf video baru), `title`, `script_body`, `analysis_json` (skor efektivitas, kekuatan hook, kelemahan alur, perbandingan dengan pola data real channel), `analyzed_at`, `status` (`draft` / `approved`).
 
-## Fase 4
-- **skills**: slug, title, content_md, tags, version, status, enabled.
-- **skill_sources**: skill_id, url, title, transcript_hash, fetched_at.
-- **jobs**: type, payload_json, status, attempts, error, run_at.
+## Fase 4 — Agregasi & Analisis Komentar Seluruh Video
+- **video_comments**: `video_id` (FK ke `videos.id`), `youtube_comment_id` (unique), `author_name`, `text`, `like_count`, `published_at`, `sentiment` (`positive` / `neutral` / `negative`), `category` (`question` / `feedback` / `idea` / `praise` / `other`), `is_read`.
+- **comment_digests**: `period_start`, `period_end`, `total_comments`, `summary_md`, `top_questions_json`, `content_ideas_json`, `warnings_json`.
 
-## Fase 5
-- **postmortems**, **experiments**, **comment_insights**, **goals**.
+## Fase 5 — Chat Personal Manager AI
+- **manager_conversations**: `title`, `last_message_at`.
+- **manager_messages**: `conversation_id` (FK ke `manager_conversations.id`), `role` (`user` / `assistant`), `content`, `context_refs_json` (ID video/skrip/komentar yang dirujuk), `model_used`.

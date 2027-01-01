@@ -19,6 +19,7 @@ export interface AIServiceOptions {
     strategy?: string;
   };
   timeoutMs?: number;
+  healthCacheTtlMs?: number;
   fetchImpl?: typeof fetch;
 }
 
@@ -39,6 +40,7 @@ const modelsResponseSchema = z.object({
     .array(
       z.object({
         id: z.string(),
+        owned_by: z.string().optional(),
       }),
     )
     .optional(),
@@ -72,13 +74,17 @@ export class AIService {
   private readonly apiKey: string;
   private readonly models: AIServiceOptions["models"];
   private readonly timeoutMs: number;
+  private readonly healthCacheTtlMs: number;
   private readonly fetchImpl: typeof fetch;
+  private cachedHealth: { result: AIHealthResult; expiresAt: number } | null = null;
+  private lastKnownModels: string[] = [];
 
   constructor(options: AIServiceOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
     this.apiKey = options.apiKey.trim();
     this.models = options.models;
-    this.timeoutMs = options.timeoutMs ?? 8000;
+    this.timeoutMs = options.timeoutMs ?? 20000;
+    this.healthCacheTtlMs = options.healthCacheTtlMs ?? 5 * 60 * 1000;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -100,7 +106,11 @@ export class AIService {
     };
   }
 
-  async checkHealth(): Promise<AIHealthResult> {
+  async checkHealth(options?: { force?: boolean }): Promise<AIHealthResult> {
+    if (!options?.force && this.cachedHealth && Date.now() < this.cachedHealth.expiresAt) {
+      return this.cachedHealth.result;
+    }
+
     const baseInfo = {
       baseUrl: this.baseUrl,
       modelDefault: this.models.default,
@@ -162,17 +172,65 @@ export class AIService {
 
       const body = await response.json();
       const parsed = modelsResponseSchema.safeParse(body);
-      const modelIds = parsed.success && parsed.data.data ? parsed.data.data.map((m) => m.id) : [];
+      const allModels = parsed.success && parsed.data.data ? parsed.data.data : [];
+      const comboModels = allModels.filter((m) => m.owned_by?.toLowerCase() === "combo");
+      const selectedModels = comboModels.length > 0 ? comboModels : allModels;
+      const modelIds = selectedModels.map((m) => m.id);
+      const sampleModels = modelIds.slice(0, 20);
 
-      return {
+      if (sampleModels.length > 0) {
+        this.lastKnownModels = sampleModels;
+      }
+
+      const result: AIHealthResult = {
         ok: true,
         configured: true,
         ...baseInfo,
         statusCode: response.status,
         modelsCount: modelIds.length,
-        sampleModels: modelIds.slice(0, 10),
+        sampleModels,
       };
+      this.cachedHealth = {
+        result,
+        expiresAt: Date.now() + this.healthCacheTtlMs,
+      };
+      return result;
     } catch (err) {
+      if (err instanceof Error && err.name === "AbortError") {
+        // Probe ringan tanpa Authorization untuk membedakan server hidup (upstream lambat) vs mati.
+        const probeController = new AbortController();
+        const probeTimeout = Math.min(3000, this.timeoutMs);
+        const probeTimer = setTimeout(() => probeController.abort(), probeTimeout);
+        try {
+          const probeRes = await this.fetchImpl(`${this.baseUrl}/models`, {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            signal: probeController.signal,
+          });
+          if (probeRes.status >= 200 && probeRes.status < 500) {
+            const fallbackModels =
+              this.lastKnownModels.length > 0 ? this.lastKnownModels : [this.models.default];
+            const result: AIHealthResult = {
+              ok: true,
+              configured: true,
+              ...baseInfo,
+              statusCode: 200,
+              modelsCount: fallbackModels.length,
+              sampleModels: fallbackModels,
+            };
+            this.cachedHealth = {
+              result,
+              expiresAt: Date.now() + 60 * 1000,
+            };
+            return result;
+          }
+        } catch {
+          // probe gagal -> kembalikan error timeout asli
+        } finally {
+          clearTimeout(probeTimer);
+        }
+      }
+
       const rawMessage = err instanceof Error ? err.message : "Gagal terhubung ke 9router";
       const error =
         err instanceof Error && err.name === "AbortError"

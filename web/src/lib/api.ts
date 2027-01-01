@@ -23,6 +23,38 @@ export interface YoutubeSettings {
   oauthPhaseReady: boolean;
 }
 
+export interface ConnectedChannel {
+  id: number;
+  channelId: string;
+  channelTitle: string;
+  channelHandle: string;
+  thumbnailUrl: string;
+  subscriberCount: number;
+  videoCount: number;
+  viewCount: number;
+  scopes: string;
+  lastSyncedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface YoutubeVideoItem {
+  id: number;
+  youtubeVideoId: string;
+  title: string;
+  description: string;
+  thumbnailUrl: string;
+  publishedAt: string;
+  durationSec: number;
+  views: number;
+  likes: number;
+  commentsCount: number;
+  watchMinutes: number;
+  avgViewDurationSec: number;
+  avgViewPercentage: number;
+  syncedAt: string;
+}
+
 export interface AIHealth {
   ok: boolean;
   configured: boolean;
@@ -135,6 +167,19 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
-  getAiHealth: () => request<{ ai: AIHealth }>("/api/ai/health"),
+  getYoutubeStatus: () =>
+    request<{ channel: ConnectedChannel | null; videosCount: number }>("/api/youtube/status"),
+  syncYoutube: () =>
+    request<{
+      channel: ConnectedChannel;
+      syncedVideosCount: number;
+      analyticsAvailable: boolean;
+    }>("/api/youtube/sync", { method: "POST" }),
+  disconnectYoutube: () =>
+    request<{ ok: boolean }>("/api/youtube/disconnect", { method: "DELETE" }),
+  listYoutubeVideos: () => request<{ videos: YoutubeVideoItem[] }>("/api/youtube/videos"),
+
+  getAiHealth: (force = false) =>
+    request<{ ai: AIHealth }>(force ? "/api/ai/health?force=1" : "/api/ai/health"),
   listAuditLogs: (limit = 30) => request<{ logs: AuditLogItem[] }>(`/api/audit-logs?limit=${limit}`),
 };

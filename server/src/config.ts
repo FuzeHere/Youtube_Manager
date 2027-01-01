@@ -19,6 +19,7 @@ const envSchema = z.object({
   ADMIN_PASSWORD: z.string().min(8).default("admin12345"),
   AI_BASE_URL: z.string().default("http://127.0.0.1:20128/v1"),
   AI_API_KEY: z.string().default(""),
+  AI_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120000).default(20000),
   AI_MODEL_DEFAULT: z.string().min(1).default("default"),
   AI_MODEL_SKILL: z.string().default(""),
   AI_MODEL_COMMENTS: z.string().default(""),
@@ -39,6 +40,7 @@ export interface AppConfig {
   ai: {
     baseUrl: string;
     apiKey: string;
+    timeoutMs: number;
     models: {
       default: string;
       skill?: string;
@@ -86,6 +88,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     ai: {
       baseUrl: parsed.AI_BASE_URL.replace(/\/+$/, ""),
       apiKey: parsed.AI_API_KEY,
+      timeoutMs: parsed.AI_TIMEOUT_MS,
       models: {
         default: parsed.AI_MODEL_DEFAULT,
         skill: parsed.AI_MODEL_SKILL || undefined,

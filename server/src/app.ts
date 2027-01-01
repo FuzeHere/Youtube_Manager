@@ -12,6 +12,7 @@ import { auditRoutes } from "./routes/audit.js";
 import { authRoutes } from "./routes/auth.js";
 import { creatorRoutes } from "./routes/creators.js";
 import { settingsRoutes } from "./routes/settings.js";
+import { youtubeRoutes } from "./routes/youtube.js";
 import {
   getSessionUser,
   SESSION_COOKIE_NAME,
@@ -34,6 +35,7 @@ export interface BuildAppOptions {
   config: AppConfig;
   db: AppDatabase;
   ai?: AIService;
+  youtubeFetch?: typeof fetch;
   logger?: boolean;
   webDistDir?: string;
 }
@@ -51,6 +53,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
     new AIService({
       baseUrl: options.config.ai.baseUrl,
       apiKey: options.config.ai.apiKey,
+      timeoutMs: options.config.ai.timeoutMs,
       models: options.config.ai.models,
     });
 
@@ -87,6 +90,7 @@ export async function buildApp(options: BuildAppOptions): Promise<FastifyInstanc
   await app.register(authRoutes);
   await app.register(creatorRoutes);
   await app.register(settingsRoutes);
+  await app.register(youtubeRoutes, { fetchImpl: options.youtubeFetch });
   await app.register(aiRoutes);
   await app.register(auditRoutes);
 
